@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 
@@ -24,6 +23,7 @@ public class PredictionService {
     private RedisTemplate<String, Object> redisTemplate;
     
     private static final String CACHE_PREFIX = "prediction:";
+    private static final double EPSILON = 0.001;
     
     public Map<String, Object> predictIndustryDemand(Long industryId) {
         String cacheKey = CACHE_PREFIX + "industry:demand:" + industryId;
@@ -52,28 +52,35 @@ public class PredictionService {
     private Map<String, Object> predictJobDemandByIndustry(Long industryId) {
         List<Job> jobs = jobRepository.findByIndustryId(industryId);
         
+        if (jobs.isEmpty()) {
+            return generateEmptyPrediction("demand", "该行业暂无岗位数据，无法进行预测");
+        }
+        
         if (jobs.size() < 5) {
             return generateDefaultPrediction("demand");
         }
         
-        Map<String, Integer> monthlyData = aggregateMonthlyData(jobs);
+        TreeMap<Integer, Integer> monthlyData = aggregateMonthlyDataWithContinuousSequence(jobs);
         
         SimpleRegression regression = new SimpleRegression();
-        List<Integer> months = new ArrayList<>(monthlyData.keySet().stream()
-            .sorted()
-            .toList());
+        List<Integer> months = new ArrayList<>(monthlyData.keySet());
         
         for (int i = 0; i < months.size(); i++) {
-            regression.addData(i, monthlyData.get(months.get(i)));
+            regression.addData(months.get(i), monthlyData.get(months.get(i)));
         }
         
         List<Map<String, Object>> predictions = new ArrayList<>();
         double currentSlope = regression.getSlope();
-        double trendChangeRate = currentSlope * 100;
+        double firstPrediction = regression.predict(months.get(0));
+        double trendChangeRate = calculateChangeRateSafe(currentSlope * 100, firstPrediction);
+        
+        int lastMonthIndex = months.get(months.size() - 1);
+        double previousValue = regression.predict(lastMonthIndex);
         
         for (int i = 0; i < 3; i++) {
-            double predicted = regression.predict(months.size() + i);
-            double changeRate = calculateChangeRate(predicted, regression.predict(months.size() - 1));
+            int monthIndex = lastMonthIndex + i + 1;
+            double predicted = regression.predict(monthIndex);
+            double changeRate = calculateChangeRateSafe(predicted, previousValue);
             
             Map<String, Object> monthPrediction = new HashMap<>();
             monthPrediction.put("monthOffset", i + 1);
@@ -81,6 +88,8 @@ public class PredictionService {
             monthPrediction.put("changeRate", roundToTwoDecimals(changeRate));
             monthPrediction.put("trend", changeRate >= 0 ? "增长" : "下降");
             predictions.add(monthPrediction);
+            
+            previousValue = predicted;
         }
         
         String overallTrend;
@@ -102,6 +111,7 @@ public class PredictionService {
         result.put("trendChangeRate", roundToTwoDecimals(trendChangeRate));
         result.put("predictions", predictions);
         result.put("historicalDataCount", jobs.size());
+        result.put("continuousMonthsCount", months.size());
         
         return result;
     }
@@ -109,28 +119,39 @@ public class PredictionService {
     private Map<String, Object> predictSalaryByIndustry(Long industryId) {
         List<Job> jobs = jobRepository.findByIndustryId(industryId);
         
+        if (jobs.isEmpty()) {
+            return generateEmptyPrediction("salary", "该行业暂无岗位数据，无法进行预测");
+        }
+        
         if (jobs.size() < 5) {
             return generateDefaultPrediction("salary");
         }
         
-        Map<String, Double> monthlySalary = aggregateMonthlySalary(jobs);
+        TreeMap<Integer, Double> monthlySalary = aggregateMonthlySalaryWithContinuousSequence(jobs);
+        
+        if (monthlySalary.isEmpty()) {
+            return generateEmptyPrediction("salary", "该行业暂无有效薪资数据，无法进行预测");
+        }
         
         SimpleRegression regression = new SimpleRegression();
-        List<Integer> months = new ArrayList<>(monthlySalary.keySet().stream()
-            .sorted()
-            .toList());
+        List<Integer> months = new ArrayList<>(monthlySalary.keySet());
         
         for (int i = 0; i < months.size(); i++) {
-            regression.addData(i, monthlySalary.get(months.get(i)));
+            regression.addData(months.get(i), monthlySalary.get(months.get(i)));
         }
         
         List<Map<String, Object>> predictions = new ArrayList<>();
         double currentSlope = regression.getSlope();
-        double trendChangeRate = currentSlope * 100 / Math.max(1, regression.predict(0));
+        double firstPrediction = regression.predict(months.get(0));
+        double trendChangeRate = calculateChangeRateSafe(currentSlope * 100, firstPrediction);
+        
+        int lastMonthIndex = months.get(months.size() - 1);
+        double previousValue = regression.predict(lastMonthIndex);
         
         for (int i = 0; i < 3; i++) {
-            double predicted = regression.predict(months.size() + i);
-            double changeRate = calculateChangeRate(predicted, regression.predict(months.size() - 1));
+            int monthIndex = lastMonthIndex + i + 1;
+            double predicted = regression.predict(monthIndex);
+            double changeRate = calculateChangeRateSafe(predicted, previousValue);
             
             Map<String, Object> monthPrediction = new HashMap<>();
             monthPrediction.put("monthOffset", i + 1);
@@ -138,6 +159,8 @@ public class PredictionService {
             monthPrediction.put("changeRate", roundToTwoDecimals(changeRate));
             monthPrediction.put("trend", changeRate >= 0 ? "增长" : "下降");
             predictions.add(monthPrediction);
+            
+            previousValue = predicted;
         }
         
         String overallTrend;
@@ -159,46 +182,138 @@ public class PredictionService {
         result.put("trendChangeRate", roundToTwoDecimals(trendChangeRate));
         result.put("predictions", predictions);
         result.put("historicalDataCount", jobs.size());
+        result.put("continuousMonthsCount", months.size());
         
         return result;
     }
     
-    private Map<String, Integer> aggregateMonthlyData(List<Job> jobs) {
-        Map<String, Integer> monthlyData = new TreeMap<>();
+    private TreeMap<Integer, Integer> aggregateMonthlyDataWithContinuousSequence(List<Job> jobs) {
+        Map<String, Integer> rawData = new TreeMap<>();
+        int minMonthKey = Integer.MAX_VALUE;
+        int maxMonthKey = Integer.MIN_VALUE;
         
         for (Job job : jobs) {
             if (job.getPublishDate() != null) {
-                String monthKey = String.format("%d%02d", 
-                    job.getPublishDate().getYear(), 
-                    job.getPublishDate().getMonthValue());
-                monthlyData.merge(monthKey, 1, Integer::sum);
+                int year = job.getPublishDate().getYear();
+                int month = job.getPublishDate().getMonthValue();
+                String monthKeyStr = String.format("%d%02d", year, month);
+                int monthKey = year * 100 + month;
+                
+                rawData.merge(monthKeyStr, 1, Integer::sum);
+                
+                if (monthKey < minMonthKey) minMonthKey = monthKey;
+                if (monthKey > maxMonthKey) maxMonthKey = monthKey;
             }
         }
         
-        return monthlyData;
+        if (rawData.isEmpty()) {
+            return new TreeMap<>();
+        }
+        
+        TreeMap<Integer, Integer> continuousData = new TreeMap<>();
+        int sequenceIndex = 0;
+        
+        int currentYear = minMonthKey / 100;
+        int currentMonth = minMonthKey % 100;
+        
+        while (currentYear * 100 + currentMonth <= maxMonthKey) {
+            String keyStr = String.format("%d%02d", currentYear, currentMonth);
+            continuousData.put(sequenceIndex, rawData.getOrDefault(keyStr, 0));
+            
+            sequenceIndex++;
+            
+            if (currentMonth == 12) {
+                currentMonth = 1;
+                currentYear++;
+            } else {
+                currentMonth++;
+            }
+        }
+        
+        return continuousData;
     }
     
-    private Map<String, Double> aggregateMonthlySalary(List<Job> jobs) {
-        Map<String, List<BigDecimal>> monthlySalaries = new TreeMap<>();
+    private TreeMap<Integer, Double> aggregateMonthlySalaryWithContinuousSequence(List<Job> jobs) {
+        Map<String, List<BigDecimal>> rawData = new TreeMap<>();
+        int minMonthKey = Integer.MAX_VALUE;
+        int maxMonthKey = Integer.MIN_VALUE;
         
         for (Job job : jobs) {
             if (job.getPublishDate() != null && job.getAverageSalary().compareTo(BigDecimal.ZERO) > 0) {
-                String monthKey = String.format("%d%02d", 
-                    job.getPublishDate().getYear(), 
-                    job.getPublishDate().getMonthValue());
-                monthlySalaries.computeIfAbsent(monthKey, k -> new ArrayList<>()).add(job.getAverageSalary());
+                int year = job.getPublishDate().getYear();
+                int month = job.getPublishDate().getMonthValue();
+                String monthKeyStr = String.format("%d%02d", year, month);
+                int monthKey = year * 100 + month;
+                
+                rawData.computeIfAbsent(monthKeyStr, k -> new ArrayList<>()).add(job.getAverageSalary());
+                
+                if (monthKey < minMonthKey) minMonthKey = monthKey;
+                if (monthKey > maxMonthKey) maxMonthKey = monthKey;
             }
         }
         
-        Map<String, Double> result = new TreeMap<>();
-        for (Map.Entry<String, List<BigDecimal>> entry : monthlySalaries.entrySet()) {
+        if (rawData.isEmpty()) {
+            return new TreeMap<>();
+        }
+        
+        Map<String, Double> monthlyAverages = new TreeMap<>();
+        for (Map.Entry<String, List<BigDecimal>> entry : rawData.entrySet()) {
             BigDecimal sum = BigDecimal.ZERO;
             for (BigDecimal salary : entry.getValue()) {
                 sum = sum.add(salary);
             }
-            result.put(entry.getKey(), sum.divide(BigDecimal.valueOf(entry.getValue().size()), 2, RoundingMode.HALF_UP).doubleValue());
+            monthlyAverages.put(entry.getKey(), 
+                sum.divide(BigDecimal.valueOf(entry.getValue().size()), 2, RoundingMode.HALF_UP).doubleValue());
         }
         
+        TreeMap<Integer, Double> continuousData = new TreeMap<>();
+        int sequenceIndex = 0;
+        Double previousValue = null;
+        
+        int currentYear = minMonthKey / 100;
+        int currentMonth = minMonthKey % 100;
+        
+        while (currentYear * 100 + currentMonth <= maxMonthKey) {
+            String keyStr = String.format("%d%02d", currentYear, currentMonth);
+            Double value = monthlyAverages.get(keyStr);
+            
+            if (value == null) {
+                value = previousValue != null ? previousValue : 0.0;
+            }
+            
+            continuousData.put(sequenceIndex, value);
+            previousValue = value;
+            
+            sequenceIndex++;
+            
+            if (currentMonth == 12) {
+                currentMonth = 1;
+                currentYear++;
+            } else {
+                currentMonth++;
+            }
+        }
+        
+        return continuousData;
+    }
+    
+    private double calculateChangeRateSafe(double current, double previous) {
+        if (Math.abs(previous) < EPSILON) {
+            return 0.0;
+        }
+        return (current - previous) / previous * 100;
+    }
+    
+    private Map<String, Object> generateEmptyPrediction(String type, String message) {
+        Map<String, Object> result = new HashMap<>();
+        result.put("modelType", "无法预测");
+        result.put("confidence", 0);
+        result.put("overallTrend", "无数据");
+        result.put("trendChangeRate", 0.0);
+        result.put("predictions", Collections.emptyList());
+        result.put("historicalDataCount", 0);
+        result.put("error", true);
+        result.put("message", message);
         return result;
     }
     
@@ -227,11 +342,6 @@ public class PredictionService {
         result.put("note", "历史数据不足，使用默认趋势预测");
         
         return result;
-    }
-    
-    private double calculateChangeRate(double current, double previous) {
-        if (previous == 0) return 0;
-        return (current - previous) / previous * 100;
     }
     
     private double roundToTwoDecimals(double value) {

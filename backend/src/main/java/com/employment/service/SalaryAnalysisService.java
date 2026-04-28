@@ -61,8 +61,11 @@ public class SalaryAnalysisService {
         
         if (jobs.isEmpty()) {
             result.put("totalJobs", 0);
+            result.put("validSalaryJobs", 0);
             result.put("averageSalary", BigDecimal.ZERO);
             result.put("medianSalary", BigDecimal.ZERO);
+            result.put("minSalary", null);
+            result.put("maxSalary", null);
             result.put("salaryDistribution", Collections.emptyList());
             return result;
         }
@@ -76,8 +79,11 @@ public class SalaryAnalysisService {
         
         if (salaries.isEmpty()) {
             result.put("totalJobs", jobs.size());
+            result.put("validSalaryJobs", 0);
             result.put("averageSalary", BigDecimal.ZERO);
             result.put("medianSalary", BigDecimal.ZERO);
+            result.put("minSalary", null);
+            result.put("maxSalary", null);
             result.put("salaryDistribution", Collections.emptyList());
             return result;
         }
