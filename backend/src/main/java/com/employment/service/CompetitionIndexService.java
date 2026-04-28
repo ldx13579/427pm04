@@ -25,11 +25,26 @@ public class CompetitionIndexService {
     public Map<String, Object> calculateJobCompetition(Long jobId) {
         Optional<Job> jobOptional = jobRepository.findById(jobId);
         if (!jobOptional.isPresent()) {
-            return Collections.emptyMap();
+            Map<String, Object> result = new HashMap<>();
+            result.put("jobId", jobId);
+            result.put("jobTitle", null);
+            result.put("applyCount", 0);
+            result.put("viewCount", 0);
+            result.put("conversionRate", 0.0);
+            result.put("competitionIndex", 0.0);
+            result.put("competitionLevel", "无数据");
+            result.put("error", true);
+            result.put("message", "岗位不存在，请选择有效的岗位ID");
+            result.put("minSalary", null);
+            result.put("maxSalary", null);
+            return result;
         }
         
         Job job = jobOptional.get();
-        return calculateCompetitionForJob(job);
+        Map<String, Object> result = calculateCompetitionForJob(job);
+        result.put("minSalary", job.getMinSalary());
+        result.put("maxSalary", job.getMaxSalary());
+        return result;
     }
     
     public Map<String, Object> getIndustryCompetition(Long industryId) {
@@ -96,18 +111,27 @@ public class CompetitionIndexService {
     }
     
     private Map<String, Object> calculateAverageCompetition(List<Job> jobs) {
+        Map<String, Object> result = new HashMap<>();
+        
         if (jobs.isEmpty()) {
-            Map<String, Object> result = new HashMap<>();
             result.put("totalJobs", 0);
-            result.put("averageApplyCount", 0);
+            result.put("totalApplyCount", 0);
+            result.put("totalViewCount", 0);
+            result.put("averageApplyCount", 0.0);
             result.put("averageCompetitionIndex", 0.0);
+            result.put("conversionRate", 0.0);
             result.put("competitionLevel", "无数据");
+            result.put("minSalary", null);
+            result.put("maxSalary", null);
+            result.put("error", true);
+            result.put("message", "该区域暂无岗位数据");
             return result;
         }
         
         int totalApplyCount = 0;
         int totalViewCount = 0;
         double totalCompetitionIndex = 0.0;
+        List<BigDecimal> allSalaries = new ArrayList<>();
         
         for (Job job : jobs) {
             int applyCount = job.getApplyCount() != null ? job.getApplyCount() : 0;
@@ -119,6 +143,13 @@ public class CompetitionIndexService {
             double conversionRate = viewCount > 0 ? (double) applyCount / viewCount * 100 : 0;
             totalCompetitionIndex += Math.min(100, Math.max(1, 
                 Math.log1p(applyCount) * 10 + conversionRate * 0.5));
+            
+            if (job.getMinSalary() != null && job.getMinSalary().compareTo(BigDecimal.ZERO) > 0) {
+                allSalaries.add(job.getMinSalary());
+            }
+            if (job.getMaxSalary() != null && job.getMaxSalary().compareTo(BigDecimal.ZERO) > 0) {
+                allSalaries.add(job.getMaxSalary());
+            }
         }
         
         double averageApplyCount = (double) totalApplyCount / jobs.size();
@@ -138,7 +169,6 @@ public class CompetitionIndexService {
             competitionLevel = "竞争非常激烈";
         }
         
-        Map<String, Object> result = new HashMap<>();
         result.put("totalJobs", jobs.size());
         result.put("totalApplyCount", totalApplyCount);
         result.put("totalViewCount", totalViewCount);
@@ -146,6 +176,15 @@ public class CompetitionIndexService {
         result.put("averageCompetitionIndex", roundToTwoDecimals(averageCompetitionIndex));
         result.put("conversionRate", roundToTwoDecimals(conversionRate));
         result.put("competitionLevel", competitionLevel);
+        
+        if (!allSalaries.isEmpty()) {
+            Collections.sort(allSalaries);
+            result.put("minSalary", allSalaries.get(0));
+            result.put("maxSalary", allSalaries.get(allSalaries.size() - 1));
+        } else {
+            result.put("minSalary", null);
+            result.put("maxSalary", null);
+        }
         
         return result;
     }
