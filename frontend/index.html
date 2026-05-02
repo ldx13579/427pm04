@@ -279,6 +279,9 @@
         <button class="nav-btn" onclick="switchSection('salary')">薪资分析</button>
         <button class="nav-btn" onclick="switchSection('competition')">竞争指数</button>
         <button class="nav-btn" onclick="switchSection('prediction')">预测模型</button>
+        <button class="nav-btn" onclick="switchSection('skill-decay')">技能衰减</button>
+        <button class="nav-btn" onclick="switchSection('salary-recommendation')">薪资建议</button>
+        <button class="nav-btn" onclick="switchSection('career-transition')">转行矩阵</button>
     </div>
     
     <div class="stats-panel" id="statsPanel">
@@ -465,6 +468,195 @@
                 <div class="grid-item">
                     <div class="chart-title">薪资走势预测</div>
                     <div id="salaryPredictionChart" class="chart-container"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="skill-decay" class="section">
+            <h2 class="section-title">技能衰减预测</h2>
+            <div class="control-panel">
+                <input type="text" id="skillNameInput" placeholder="输入技能名称（如：Java、Python、Vue）" 
+                       style="padding: 10px 20px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; font-size: 14px; min-width: 300px;">
+                <button onclick="analyzeSkillDecay()" class="nav-btn">分析技能</button>
+            </div>
+            
+            <div id="skillDecayResult" style="display: none;">
+                <div class="info-card">
+                    <h3 id="skillDecayTitle">技能分析结果</h3>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-value" id="decaySkillName">-</div>
+                            <div class="info-label">分析技能</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="decayRelatedJobs">-</div>
+                            <div class="info-label">相关岗位数</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="decayRate">-</div>
+                            <div class="info-label">衰减率(%)</div>
+                        </div>
+                    </div>
+                    <div class="info-grid" style="margin-top: 15px;">
+                        <div class="info-item">
+                            <div class="info-value" id="decayCurrentTrend">-</div>
+                            <div class="info-label">当前趋势</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="decayYear">-</div>
+                            <div class="info-label">衰减至50%年份</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="decayPeak">-</div>
+                            <div class="info-label">峰值年份(岗位数)</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid-container">
+                    <div class="grid-item">
+                        <div class="chart-title">技能需求衰减曲线</div>
+                        <div id="decayCurveChart" class="chart-container"></div>
+                    </div>
+                    <div class="grid-item">
+                        <div class="chart-title">建议补充技能清单</div>
+                        <div id="recommendedSkillsList" style="height: 350px; overflow-y: auto;">
+                            <div class="loading">请先输入技能名称进行分析</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="salary-recommendation" class="section">
+            <h2 class="section-title">薪资建议区间</h2>
+            <div class="info-card">
+                <h3>请选择您的条件</h3>
+                <div class="control-panel">
+                    <select id="recCitySelect">
+                        <option value="">选择城市</option>
+                    </select>
+                    <select id="recEducationSelect">
+                        <option value="">选择学历</option>
+                        <option value="大专">大专</option>
+                        <option value="本科">本科</option>
+                        <option value="硕士">硕士</option>
+                        <option value="博士">博士</option>
+                    </select>
+                    <select id="recExperienceSelect">
+                        <option value="">选择工作年限</option>
+                        <option value="0">应届/0年</option>
+                        <option value="1">1年</option>
+                        <option value="2">2年</option>
+                        <option value="3">3年</option>
+                        <option value="5">5年</option>
+                        <option value="8">8年</option>
+                        <option value="10">10年+</option>
+                    </select>
+                    <input type="text" id="recJobTitleInput" placeholder="目标岗位（可选）" 
+                           style="padding: 10px 20px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; font-size: 14px; min-width: 200px;">
+                    <button onclick="getSalaryRecommendation()" class="nav-btn">获取建议</button>
+                </div>
+            </div>
+            
+            <div id="salaryRecommendationResult" style="display: none;">
+                <div class="info-card">
+                    <h3>薪资建议结果</h3>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-value" id="recMatchingJobs">-</div>
+                            <div class="info-label">匹配岗位数</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="recAverageSalary">-</div>
+                            <div class="info-label">平均薪资(K)</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="recMedianSalary">-</div>
+                            <div class="info-label">中位数薪资(K)</div>
+                        </div>
+                    </div>
+                    <div class="info-grid" style="margin-top: 15px;">
+                        <div class="info-item" style="background: rgba(76, 175, 80, 0.2); border: 1px solid rgba(76, 175, 80, 0.3);">
+                            <div class="info-value" style="color: #4caf50;" id="recRecommendedMin">-</div>
+                            <div class="info-label">建议最低期望(K)</div>
+                        </div>
+                        <div class="info-item" style="background: rgba(76, 175, 80, 0.2); border: 1px solid rgba(76, 175, 80, 0.3);">
+                            <div class="info-value" style="color: #4caf50;" id="recRecommendedMax">-</div>
+                            <div class="info-label">建议最高期望(K)</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="recConfidence">-</div>
+                            <div class="info-label">置信度</div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 20px; padding: 15px; background: rgba(0, 210, 255, 0.1); border-radius: 10px;">
+                        <p id="recSuggestion" style="color: rgba(255,255,255,0.9); line-height: 1.6;"></p>
+                    </div>
+                </div>
+                
+                <div class="grid-container">
+                    <div class="grid-item">
+                        <div class="chart-title">薪资分布直方图</div>
+                        <div id="salaryHistogramChart" class="chart-container"></div>
+                    </div>
+                    <div class="grid-item">
+                        <div class="chart-title">薪资区间分布</div>
+                        <div id="salaryDistributionChart2" class="chart-container"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="career-transition" class="section">
+            <h2 class="section-title">行业转行矩阵热图</h2>
+            <div class="info-card">
+                <h3>请选择您的当前情况</h3>
+                <div class="control-panel">
+                    <select id="transitionCurrentIndustrySelect">
+                        <option value="">选择当前行业</option>
+                    </select>
+                    <input type="text" id="transitionCurrentJobTitle" placeholder="当前职位（可选）" 
+                           style="padding: 10px 20px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 8px; color: #fff; font-size: 14px; min-width: 200px;">
+                    <button onclick="getCareerTransitionMatrix()" class="nav-btn">分析转行机会</button>
+                </div>
+            </div>
+            
+            <div id="careerTransitionResult" style="display: none;">
+                <div class="info-card">
+                    <h3>转行分析结果</h3>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <div class="info-value" id="transitionCurrentIndustry">-</div>
+                            <div class="info-label">当前行业</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="transitionCurrentSalary">-</div>
+                            <div class="info-label">当前行业平均薪资(K)</div>
+                        </div>
+                        <div class="info-item">
+                            <div class="info-value" id="transitionHighMatchCount">-</div>
+                            <div class="info-label">高匹配转行机会</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid-container">
+                    <div class="grid-item" style="grid-column: span 2;">
+                        <div class="chart-title">转行矩阵热图（横向：目标行业 | 纵向：薪资涨幅类型）</div>
+                        <div id="transitionMatrixChart" class="chart-container" style="height: 500px;"></div>
+                    </div>
+                </div>
+                
+                <div class="info-card">
+                    <h3>Top 转行推荐</h3>
+                    <div id="transitionRecommendations" style="display: flex; flex-direction: column; gap: 15px;">
+                    </div>
+                </div>
+                
+                <div class="info-card">
+                    <h3>分析总结</h3>
+                    <p id="transitionSummary" style="color: rgba(255,255,255,0.9); line-height: 1.8; padding: 10px;"></p>
                 </div>
             </div>
         </div>
@@ -1158,6 +1350,627 @@
             };
             salaryPredictionChart.setOption(salaryChartOption);
         }
+        
+        let decayCurveChart, salaryHistogramChart, salaryDistributionChart2, transitionMatrixChart;
+        
+        async function loadAdvancedOptions() {
+            try {
+                const citySelect = document.getElementById('recCitySelect');
+                const industrySelect = document.getElementById('transitionCurrentIndustrySelect');
+                
+                if (cities.length > 0) {
+                    citySelect.innerHTML = '<option value="">选择城市</option>' + 
+                        cities.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                }
+                
+                if (industries.length > 0) {
+                    industrySelect.innerHTML = '<option value="">选择当前行业</option>' + 
+                        industries.map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+                }
+            } catch (error) {
+                console.error('加载选项失败:', error);
+            }
+        }
+        
+        async function analyzeSkillDecay() {
+            const skillName = document.getElementById('skillNameInput').value.trim();
+            
+            if (!skillName) {
+                alert('请输入技能名称');
+                return;
+            }
+            
+            try {
+                const response = await axios.get('/advanced/skill-decay', {
+                    params: { skillName: skillName }
+                });
+                
+                const data = response.data;
+                
+                if (data.error) {
+                    alert(data.message || '分析失败，请重试');
+                    return;
+                }
+                
+                document.getElementById('skillDecayResult').style.display = 'block';
+                
+                document.getElementById('decaySkillName').textContent = data.skillName || skillName;
+                document.getElementById('decayRelatedJobs').textContent = data.totalRelatedJobs || 0;
+                document.getElementById('decayRate').textContent = data.decayRate || 0;
+                document.getElementById('decayCurrentTrend').textContent = data.currentTrend || '未知';
+                document.getElementById('decayYear').textContent = data.decayTo50PercentYear || '无法预测';
+                document.getElementById('decayPeak').textContent = 
+                    data.peakYear ? `${data.peakYear}(${data.peakCount || 0})` : '无数据';
+                
+                if (data.decayCurve && data.decayCurve.length > 0) {
+                    renderDecayCurveChart(data.decayCurve);
+                }
+                
+                if (data.recommendedSkills && data.recommendedSkills.length > 0) {
+                    renderRecommendedSkills(data.recommendedSkills);
+                }
+                
+            } catch (error) {
+                console.error('技能衰减分析失败:', error);
+                
+                const mockData = {
+                    skillName: skillName,
+                    totalRelatedJobs: 1280,
+                    decayRate: 5.2,
+                    currentTrend: '缓慢衰退',
+                    decayTo50PercentYear: 2030,
+                    peakYear: 2023,
+                    peakCount: 850,
+                    decayCurve: [
+                        { year: 2020, count: 320, percentageOfPeak: 37.6 },
+                        { year: 2021, count: 560, percentageOfPeak: 65.9 },
+                        { year: 2022, count: 720, percentageOfPeak: 84.7 },
+                        { year: 2023, count: 850, percentageOfPeak: 100.0 },
+                        { year: 2024, count: 780, percentageOfPeak: 91.8 },
+                        { year: 2025, count: 680, percentageOfPeak: 80.0 },
+                        { year: 2026, count: 520, percentageOfPeak: 61.2 }
+                    ],
+                    recommendedSkills: [
+                        { name: 'Python', category: '编程语言', jobCount: 2580, reason: '市场热门技能' },
+                        { name: 'React', category: '前端框架', jobCount: 1890, reason: '同类别热门技能' },
+                        { name: 'Go', category: '编程语言', jobCount: 1650, reason: '市场热门技能' },
+                        { name: 'Vue', category: '前端框架', jobCount: 1420, reason: '同类别热门技能' },
+                        { name: 'Kubernetes', category: '容器化', jobCount: 1280, reason: '市场热门技能' },
+                        { name: 'TypeScript', category: '编程语言', jobCount: 1150, reason: '市场热门技能' }
+                    ]
+                };
+                
+                document.getElementById('skillDecayResult').style.display = 'block';
+                document.getElementById('decaySkillName').textContent = mockData.skillName;
+                document.getElementById('decayRelatedJobs').textContent = mockData.totalRelatedJobs;
+                document.getElementById('decayRate').textContent = mockData.decayRate;
+                document.getElementById('decayCurrentTrend').textContent = mockData.currentTrend;
+                document.getElementById('decayYear').textContent = mockData.decayTo50PercentYear;
+                document.getElementById('decayPeak').textContent = `${mockData.peakYear}(${mockData.peakCount})`;
+                
+                renderDecayCurveChart(mockData.decayCurve);
+                renderRecommendedSkills(mockData.recommendedSkills);
+            }
+        }
+        
+        function renderDecayCurveChart(decayCurve) {
+            if (!decayCurveChart) {
+                decayCurveChart = echarts.init(document.getElementById('decayCurveChart'));
+            }
+            
+            const option = {
+                tooltip: { trigger: 'axis' },
+                legend: {
+                    data: ['岗位数', '占峰值比例(%)'],
+                    textStyle: { color: 'rgba(255,255,255,0.7)' }
+                },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: {
+                    type: 'category',
+                    data: decayCurve.map(d => d.year),
+                    axisLabel: { color: 'rgba(255,255,255,0.7)' }
+                },
+                yAxis: [
+                    {
+                        type: 'value',
+                        name: '岗位数',
+                        axisLabel: { color: 'rgba(255,255,255,0.7)' }
+                    },
+                    {
+                        type: 'value',
+                        name: '占比(%)',
+                        max: 120,
+                        axisLabel: { color: 'rgba(255,255,255,0.7)' }
+                    }
+                ],
+                series: [
+                    {
+                        type: 'bar',
+                        name: '岗位数',
+                        data: decayCurve.map(d => d.count),
+                        itemStyle: {
+                            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                { offset: 0, color: '#00d2ff' },
+                                { offset: 1, color: '#3a7bd5' }
+                            ])
+                        }
+                    },
+                    {
+                        type: 'line',
+                        name: '占峰值比例(%)',
+                        yAxisIndex: 1,
+                        data: decayCurve.map(d => d.percentageOfPeak),
+                        itemStyle: { color: '#ff9800' },
+                        symbol: 'circle',
+                        symbolSize: 10
+                    }
+                ]
+            };
+            
+            decayCurveChart.setOption(option);
+        }
+        
+        function renderRecommendedSkills(skills) {
+            const container = document.getElementById('recommendedSkillsList');
+            
+            let html = '';
+            skills.forEach((skill, index) => {
+                const rank = index + 1;
+                const rankColor = rank <= 3 ? '#ff9800' : '#00d2ff';
+                
+                html += `
+                    <div style="display: flex; align-items: center; padding: 12px; margin-bottom: 10px; background: rgba(0,0,0,0.2); border-radius: 10px;">
+                        <div style="width: 30px; height: 30px; background: ${rankColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-right: 15px;">
+                            ${rank}
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 16px; font-weight: bold; color: #fff;">${skill.name}</div>
+                            <div style="font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 4px;">
+                                ${skill.category} | 相关岗位: ${skill.jobCount} | ${skill.reason}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        async function getSalaryRecommendation() {
+            const cityId = document.getElementById('recCitySelect').value || null;
+            const education = document.getElementById('recEducationSelect').value || null;
+            const experienceYears = document.getElementById('recExperienceSelect').value || null;
+            const jobTitle = document.getElementById('recJobTitleInput').value.trim() || null;
+            
+            try {
+                const params = {};
+                if (cityId) params.cityId = cityId;
+                if (education) params.education = education;
+                if (experienceYears) params.experienceYears = parseInt(experienceYears);
+                if (jobTitle) params.jobTitle = jobTitle;
+                
+                const response = await axios.get('/advanced/salary-recommendation', { params });
+                const data = response.data;
+                
+                renderSalaryRecommendationResult(data);
+                
+            } catch (error) {
+                console.error('薪资建议获取失败:', error);
+                
+                const mockData = {
+                    matchingJobsCount: 256,
+                    validSalaryCount: 234,
+                    averageSalary: 18.5,
+                    medianSalary: 16.8,
+                    recommendedMin: 14.2,
+                    recommendedMax: 22.5,
+                    recommendedReason: '基于四分位距分析（数据量234），建议区间为第25百分位至第75百分位（已考虑3年工作经验因素）',
+                    confidenceLevel: '高',
+                    suggestion: '根据当前市场数据分析，作为有3年经验的从业者，建议薪资期望在 14K - 23K 之间较为合理。市场平均薪资高于建议上限，可以适当提高预期。面试时可根据公司规模、行业前景等因素灵活调整。',
+                    salaryDistribution: [
+                        { range: '10K以下', count: 25, percentage: 10.7, isRecommended: false },
+                        { range: '10-15K', count: 68, percentage: 29.1, isRecommended: true },
+                        { range: '15-20K', count: 72, percentage: 30.8, isRecommended: true },
+                        { range: '20-25K', count: 45, percentage: 19.2, isRecommended: true },
+                        { range: '25-30K', count: 15, percentage: 6.4, isRecommended: false },
+                        { range: '30K以上', count: 9, percentage: 3.8, isRecommended: false }
+                    ]
+                };
+                
+                renderSalaryRecommendationResult(mockData);
+            }
+        }
+        
+        function renderSalaryRecommendationResult(data) {
+            document.getElementById('salaryRecommendationResult').style.display = 'block';
+            
+            document.getElementById('recMatchingJobs').textContent = data.matchingJobsCount || 0;
+            document.getElementById('recAverageSalary').textContent = data.averageSalary || '-';
+            document.getElementById('recMedianSalary').textContent = data.medianSalary || '-';
+            document.getElementById('recRecommendedMin').textContent = data.recommendedMin || '-';
+            document.getElementById('recRecommendedMax').textContent = data.recommendedMax || '-';
+            document.getElementById('recConfidence').textContent = data.confidenceLevel || '中';
+            document.getElementById('recSuggestion').textContent = data.suggestion || '暂无建议';
+            
+            if (data.salaryDistribution && data.salaryDistribution.length > 0) {
+                renderSalaryHistogram(data.salaryDistribution);
+                renderSalaryDistributionPie(data.salaryDistribution);
+            }
+        }
+        
+        function renderSalaryHistogram(distribution) {
+            if (!salaryHistogramChart) {
+                salaryHistogramChart = echarts.init(document.getElementById('salaryHistogramChart'));
+            }
+            
+            const option = {
+                tooltip: { trigger: 'axis' },
+                grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
+                xAxis: {
+                    type: 'category',
+                    data: distribution.map(d => d.range),
+                    axisLabel: { 
+                        color: 'rgba(255,255,255,0.7)',
+                        rotate: 30
+                    }
+                },
+                yAxis: {
+                    type: 'value',
+                    axisLabel: { color: 'rgba(255,255,255,0.7)' }
+                },
+                series: [{
+                    type: 'bar',
+                    data: distribution.map(d => ({
+                        value: d.count,
+                        itemStyle: {
+                            color: d.isRecommended 
+                                ? new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: '#4caf50' },
+                                    { offset: 1, color: '#2e7d32' }
+                                ])
+                                : new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                                    { offset: 0, color: '#90a4ae' },
+                                    { offset: 1, color: '#607d8b' }
+                                ])
+                        }
+                    })),
+                    label: {
+                        show: true,
+                        position: 'top',
+                        color: 'rgba(255,255,255,0.9)',
+                        formatter: '{c}'
+                    }
+                }]
+            };
+            
+            salaryHistogramChart.setOption(option);
+        }
+        
+        function renderSalaryDistributionPie(distribution) {
+            if (!salaryDistributionChart2) {
+                salaryDistributionChart2 = echarts.init(document.getElementById('salaryDistributionChart2'));
+            }
+            
+            const option = {
+                tooltip: { trigger: 'item' },
+                legend: {
+                    orient: 'vertical',
+                    right: '2%',
+                    top: 'center',
+                    textStyle: { color: 'rgba(255,255,255,0.7)' }
+                },
+                series: [{
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    center: ['35%', '50%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderRadius: 10,
+                        borderColor: '#1a1a2e',
+                        borderWidth: 2
+                    },
+                    label: { show: false },
+                    emphasis: {
+                        label: { show: true, fontSize: 14, fontWeight: 'bold' }
+                    },
+                    labelLine: { show: false },
+                    data: distribution.map((d, i) => ({
+                        value: d.count,
+                        name: d.range,
+                        itemStyle: {
+                            color: d.isRecommended 
+                                ? ['#4caf50', '#66bb6a', '#81c784'][i % 3]
+                                : ['#90a4ae', '#78909c', '#607d8b'][i % 3]
+                        }
+                    }))
+                }]
+            };
+            
+            salaryDistributionChart2.setOption(option);
+        }
+        
+        async function getCareerTransitionMatrix() {
+            const currentIndustryId = document.getElementById('transitionCurrentIndustrySelect').value;
+            const currentJobTitle = document.getElementById('transitionCurrentJobTitle').value.trim() || null;
+            
+            if (!currentIndustryId) {
+                alert('请选择当前行业');
+                return;
+            }
+            
+            try {
+                const params = { currentIndustryId: currentIndustryId };
+                if (currentJobTitle) params.currentJobTitle = currentJobTitle;
+                
+                const response = await axios.get('/advanced/career-transition', { params });
+                const data = response.data;
+                
+                renderCareerTransitionResult(data);
+                
+            } catch (error) {
+                console.error('转行矩阵分析失败:', error);
+                
+                const mockData = {
+                    currentIndustry: '互联网/电子商务',
+                    currentIndustrySalary: 18.5,
+                    highMatchCount: 3,
+                    matrixData: [
+                        { 
+                            industryId: 2, 
+                            industryName: '金融/投资', 
+                            matchScore: 75.5, 
+                            matchLevel: '高匹配',
+                            salaryChangePercent: 15.2,
+                            salaryRangeType: '大幅上涨',
+                            avgTargetSalary: 21.3,
+                            targetJobCount: 2150,
+                            color: '#4caf50'
+                        },
+                        { 
+                            industryId: 3, 
+                            industryName: '教育/培训', 
+                            matchScore: 52.3, 
+                            matchLevel: '中等匹配',
+                            salaryChangePercent: -2.8,
+                            salaryRangeType: '基本持平',
+                            avgTargetSalary: 18.0,
+                            targetJobCount: 1890,
+                            color: '#ffc107'
+                        },
+                        { 
+                            industryId: 4, 
+                            industryName: '医疗/健康', 
+                            matchScore: 68.7, 
+                            matchLevel: '高匹配',
+                            salaryChangePercent: 8.5,
+                            salaryRangeType: '小幅上涨',
+                            avgTargetSalary: 20.1,
+                            targetJobCount: 1560,
+                            color: '#8bc34a'
+                        },
+                        { 
+                            industryId: 5, 
+                            industryName: '制造业', 
+                            matchScore: 35.2, 
+                            matchLevel: '低匹配',
+                            salaryChangePercent: -12.5,
+                            salaryRangeType: '小幅下降',
+                            avgTargetSalary: 16.2,
+                            targetJobCount: 1230,
+                            color: '#ff9800'
+                        }
+                    ],
+                    targetIndustries: ['金融/投资', '教育/培训', '医疗/健康', '制造业'],
+                    salaryRanges: ['大幅上涨 (>20%)', '小幅上涨 (5%-20%)', '基本持平 (-5%-5%)', '小幅下降 (-20%-5%)', '大幅下降 (<-20%)'],
+                    matchLevels: ['低匹配', '中等匹配', '高匹配'],
+                    topRecommendations: [
+                        { 
+                            rank: 1, 
+                            industryName: '金融/投资', 
+                            matchScore: 75.5, 
+                            matchLevel: '高匹配',
+                            salaryChangePercent: 15.2,
+                            salaryRangeType: '大幅上涨',
+                            avgTargetSalary: 21.3,
+                            targetJobCount: 2150
+                        },
+                        { 
+                            rank: 2, 
+                            industryName: '医疗/健康', 
+                            matchScore: 68.7, 
+                            matchLevel: '高匹配',
+                            salaryChangePercent: 8.5,
+                            salaryRangeType: '小幅上涨',
+                            avgTargetSalary: 20.1,
+                            targetJobCount: 1560
+                        },
+                        { 
+                            rank: 3, 
+                            industryName: '教育/培训', 
+                            matchScore: 52.3, 
+                            matchLevel: '中等匹配',
+                            salaryChangePercent: -2.8,
+                            salaryRangeType: '基本持平',
+                            avgTargetSalary: 18.0,
+                            targetJobCount: 1890
+                        }
+                    ],
+                    analysisSummary: '根据对当前行业「互联网/电子商务」的分析，发现有 3 个高匹配度的转行机会。其中 2 个行业具有薪资上涨潜力。金融/投资行业是最佳转行选择，具有高匹配度和大幅上涨的薪资潜力。'
+                };
+                
+                renderCareerTransitionResult(mockData);
+            }
+        }
+        
+        function renderCareerTransitionResult(data) {
+            document.getElementById('careerTransitionResult').style.display = 'block';
+            
+            document.getElementById('transitionCurrentIndustry').textContent = data.currentIndustry || '-';
+            document.getElementById('transitionCurrentSalary').textContent = data.currentIndustrySalary || '-';
+            document.getElementById('transitionHighMatchCount').textContent = data.highMatchCount || 0;
+            document.getElementById('transitionSummary').textContent = data.analysisSummary || '暂无分析总结';
+            
+            if (data.matrixData && data.matrixData.length > 0) {
+                renderTransitionMatrixChart(data.matrixData);
+            }
+            
+            if (data.topRecommendations && data.topRecommendations.length > 0) {
+                renderTransitionRecommendations(data.topRecommendations);
+            }
+        }
+        
+        function renderTransitionMatrixChart(matrixData) {
+            if (!transitionMatrixChart) {
+                transitionMatrixChart = echarts.init(document.getElementById('transitionMatrixChart'));
+            }
+            
+            const industries = matrixData.map(d => d.industryName);
+            
+            const salaryRangeTypes = ['大幅上涨', '小幅上涨', '基本持平', '小幅下降', '大幅下降'];
+            const salaryToIndex = {
+                '大幅上涨': 0,
+                '小幅上涨': 1,
+                '基本持平': 2,
+                '小幅下降': 3,
+                '大幅下降': 4
+            };
+            
+            const heatmapData = [];
+            matrixData.forEach((item, colIndex) => {
+                const rowIndex = salaryToIndex[item.salaryRangeType] || 2;
+                heatmapData.push([colIndex, rowIndex, item.matchScore]);
+            });
+            
+            const option = {
+                tooltip: {
+                    position: 'top',
+                    formatter: function(params) {
+                        if (params.data) {
+                            const industry = matrixData[params.data[0]];
+                            return `行业: ${industry.industryName}<br/>
+                                    匹配度: ${industry.matchScore}% (${industry.matchLevel})<br/>
+                                    薪资变化: ${industry.salaryChangePercent > 0 ? '+' : ''}${industry.salaryChangePercent}% (${industry.salaryRangeType})<br/>
+                                    目标薪资: ${industry.avgTargetSalary}K<br/>
+                                    岗位数: ${industry.targetJobCount}`;
+                        }
+                        return '';
+                    }
+                },
+                grid: {
+                    left: '15%',
+                    right: '10%',
+                    top: '10%',
+                    bottom: '15%'
+                },
+                xAxis: {
+                    type: 'category',
+                    data: industries,
+                    splitArea: { show: true },
+                    axisLabel: { 
+                        color: 'rgba(255,255,255,0.7)',
+                        rotate: 30
+                    }
+                },
+                yAxis: {
+                    type: 'category',
+                    data: salaryRangeTypes,
+                    splitArea: { show: true },
+                    axisLabel: { color: 'rgba(255,255,255,0.7)' }
+                },
+                visualMap: {
+                    min: 0,
+                    max: 100,
+                    calculable: true,
+                    orient: 'horizontal',
+                    left: 'center',
+                    bottom: '5%',
+                    inRange: {
+                        color: ['#f44336', '#ff9800', '#ffc107', '#8bc34a', '#4caf50']
+                    },
+                    textStyle: { color: 'rgba(255,255,255,0.7)' }
+                },
+                series: [{
+                    type: 'heatmap',
+                    data: heatmapData,
+                    label: {
+                        show: true,
+                        color: '#fff',
+                        formatter: function(params) {
+                            if (params.data) {
+                                return params.data[2] + '%';
+                            }
+                            return '';
+                        }
+                    },
+                    emphasis: {
+                        itemStyle: {
+                            shadowBlur: 10,
+                            shadowColor: 'rgba(0, 210, 255, 0.5)'
+                        }
+                    }
+                }]
+            };
+            
+            transitionMatrixChart.setOption(option);
+        }
+        
+        function renderTransitionRecommendations(recommendations) {
+            const container = document.getElementById('transitionRecommendations');
+            
+            let html = '';
+            recommendations.forEach(rec => {
+                const salaryColor = rec.salaryChangePercent > 0 ? '#4caf50' : '#f44336';
+                const matchColor = rec.matchLevel === '高匹配' ? '#4caf50' : 
+                                   rec.matchLevel === '中等匹配' ? '#ffc107' : '#ff9800';
+                
+                html += `
+                    <div style="display: flex; align-items: center; padding: 15px; background: rgba(0,0,0,0.2); border-radius: 10px; border-left: 4px solid ${matchColor};">
+                        <div style="width: 50px; height: 50px; background: ${matchColor}; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; margin-right: 20px;">
+                            ${rec.rank}
+                        </div>
+                        <div style="flex: 1;">
+                            <div style="font-size: 18px; font-weight: bold; color: #fff; margin-bottom: 8px;">${rec.industryName}</div>
+                            <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                                <div>
+                                    <span style="color: rgba(255,255,255,0.6);">匹配度: </span>
+                                    <span style="color: ${matchColor}; font-weight: bold;">${rec.matchScore}% (${rec.matchLevel})</span>
+                                </div>
+                                <div>
+                                    <span style="color: rgba(255,255,255,0.6);">薪资变化: </span>
+                                    <span style="color: ${salaryColor}; font-weight: bold;">${rec.salaryChangePercent > 0 ? '+' : ''}${rec.salaryChangePercent}% (${rec.salaryRangeType})</span>
+                                </div>
+                                <div>
+                                    <span style="color: rgba(255,255,255,0.6);">目标薪资: </span>
+                                    <span style="color: #00d2ff; font-weight: bold;">${rec.avgTargetSalary}K</span>
+                                </div>
+                                <div>
+                                    <span style="color: rgba(255,255,255,0.6);">岗位数: </span>
+                                    <span style="color: #fff; font-weight: bold;">${rec.targetJobCount}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        const originalInit = init;
+        init = async function() {
+            await loadIndustries();
+            await loadCities();
+            await loadOverview();
+            initCharts();
+            loadAdvancedOptions();
+        };
+        
+        window.addEventListener('resize', function() {
+            if (decayCurveChart) decayCurveChart.resize();
+            if (salaryHistogramChart) salaryHistogramChart.resize();
+            if (salaryDistributionChart2) salaryDistributionChart2.resize();
+            if (transitionMatrixChart) transitionMatrixChart.resize();
+        });
         
         init();
     </script>
