@@ -99,4 +99,22 @@ public interface JobRepository extends JpaRepository<Job, Long> {
            "AND j.publishDate >= :startDate ORDER BY j.publishDate")
     List<Job> findByIndustryAndDateAfter(@Param("industryId") Long industryId, 
                                            @Param("startDate") LocalDateTime startDate);
+    
+    @Query("SELECT j FROM Job j WHERE " +
+           "(:jobTitle IS NULL OR LOWER(j.jobTitle) LIKE LOWER(CONCAT('%', :jobTitle, '%'))) AND " +
+           "(:cityId IS NULL OR j.city.id = :cityId) AND " +
+           "(:education IS NULL OR j.educationRequired = :education) AND " +
+           "(:experienceYears IS NULL OR j.experienceRequired = :experienceYears)")
+    List<Job> findByExactConditions(@Param("jobTitle") String jobTitle,
+                                     @Param("cityId") Long cityId,
+                                     @Param("education") String education,
+                                     @Param("experienceYears") Integer experienceYears);
+    
+    @Query("SELECT s.id, s.name, s.category, COUNT(j) as jobCount " +
+           "FROM Job j JOIN j.skills s " +
+           "WHERE j.id IN (SELECT j2.id FROM Job j2 JOIN j2.skills s2 WHERE s2.name = :targetSkillName) " +
+           "AND s.name != :targetSkillName " +
+           "GROUP BY s.id, s.name, s.category " +
+           "ORDER BY jobCount DESC")
+    List<Object[]> findSkillsInSameJobs(@Param("targetSkillName") String targetSkillName);
 }

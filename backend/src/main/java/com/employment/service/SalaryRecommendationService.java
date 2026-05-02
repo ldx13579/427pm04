@@ -23,16 +23,18 @@ public class SalaryRecommendationService {
         
         List<Job> matchingJobs = findMatchingJobs(cityId, education, experienceYears, jobTitle);
         
+        result.put("strictMatchMode", true);
+        
         if (matchingJobs.isEmpty()) {
             result.put("error", true);
-            result.put("message", "未找到符合条件的岗位数据，无法提供薪资建议");
+            result.put("message", "【严格匹配模式】未找到完全符合条件的岗位数据。请注意：当前为严格匹配模式，仅返回与您输入的学历、工作年限、目标岗位完全一致的岗位。如果数据较少时建议调整条件后重试。");
             result.put("minSalary", null);
             result.put("maxSalary", null);
             result.put("recommendedMin", null);
             result.put("recommendedMax", null);
             result.put("matchingJobsCount", 0);
             result.put("salaryDistribution", Collections.emptyList());
-            result.put("suggestion", "暂无相关数据，建议参考行业平均水平");
+            result.put("suggestion", "暂无相关数据，严格匹配模式下仅返回完全符合您输入条件的岗位，避免混入不同资历层级数据。");
             return result;
         }
         
@@ -40,14 +42,14 @@ public class SalaryRecommendationService {
         
         if (salaries.isEmpty()) {
             result.put("error", true);
-            result.put("message", "找到符合条件的岗位，但缺少有效薪资数据");
+            result.put("message", "【严格匹配模式】找到" + matchingJobs.size() + "个符合条件的岗位，但均缺少有效薪资数据");
             result.put("minSalary", null);
             result.put("maxSalary", null);
             result.put("recommendedMin", null);
             result.put("recommendedMax", null);
             result.put("matchingJobsCount", matchingJobs.size());
             result.put("salaryDistribution", Collections.emptyList());
-            result.put("suggestion", "薪资数据不完整，建议扩大搜索范围");
+            result.put("suggestion", "严格匹配模式下仅返回完全符合您输入条件的岗位，薪资数据不完整时建议调整条件。");
             return result;
         }
         
@@ -79,51 +81,25 @@ public class SalaryRecommendationService {
         result.put("salaryDistribution", distribution);
         result.put("suggestion", suggestion);
         result.put("confidenceLevel", calculateConfidence(salaries.size(), matchingJobs.size()));
+        result.put("strictMatchApplied", true);
+        result.put("matchCriteria", String.format(
+            "学历=%s, 工作年限=%s年, 目标岗位=%s",
+            education != null ? education : "不限",
+            experienceYears != null ? experienceYears : "不限",
+            jobTitle != null ? jobTitle : "不限"
+        ));
         
         return result;
     }
     
     private List<Job> findMatchingJobs(Long cityId, String education, 
                                         Integer experienceYears, String jobTitle) {
-        List<Job> jobs;
-        
-        if (jobTitle != null && !jobTitle.trim().isEmpty()) {
-            jobs = jobRepository.findByJobTitleAndConditions(
-                jobTitle.trim(), 
-                cityId, 
-                education, 
-                experienceYears
-            );
-            
-            if (jobs.size() < 10) {
-                List<Job> broaderJobs = jobRepository.findByConditions(
-                    cityId, education, 
-                    experienceYears != null ? Math.max(0, experienceYears - 2) : null,
-                    experienceYears != null ? experienceYears + 2 : null
-                );
-                if (broaderJobs.size() > jobs.size()) {
-                    return broaderJobs;
-                }
-            }
-        } else {
-            jobs = jobRepository.findByConditions(
-                cityId, 
-                education, 
-                experienceYears != null ? Math.max(0, experienceYears - 1) : null,
-                experienceYears != null ? experienceYears + 1 : null
-            );
-            
-            if (jobs.size() < 10) {
-                jobs = jobRepository.findByConditions(
-                    cityId, 
-                    education, 
-                    experienceYears != null ? Math.max(0, experienceYears - 3) : null,
-                    experienceYears != null ? experienceYears + 3 : null
-                );
-            }
-        }
-        
-        return jobs;
+        return jobRepository.findByExactConditions(
+            jobTitle != null ? jobTitle.trim() : null,
+            cityId,
+            education,
+            experienceYears
+        );
     }
     
     private List<BigDecimal> collectValidSalaries(List<Job> jobs) {
@@ -239,9 +215,9 @@ public class SalaryRecommendationService {
             BigDecimal avg = salaries.stream()
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .divide(BigDecimal.valueOf(salaries.size()), 2, RoundingMode.HALF_UP);
-            range.min = avg.multiply(BigDecimal.valueOf(0.85)).setScale(2, RoundingMode.HALF_UP);
-            range.max = avg.multiply(BigDecimal.valueOf(1.15)).setScale(2, RoundingMode.HALF_UP);
-            range.reason = "数据量较少，基于平均值±15%建议";
+            range.min = avg.multiply(BigDecimal.valueOf(0.9)).setScale(2, RoundingMode.HALF_UP);
+            range.max = avg.multiply(BigDecimal.valueOf(1.1)).setScale(2, RoundingMode.HALF_UP);
+            range.reason = "数据量较少，基于严格匹配样本的平均值±10%建议";
             return range;
         }
         
@@ -250,28 +226,11 @@ public class SalaryRecommendationService {
         
         SalaryStatistics stats = calculateSalaryStatistics(salaries);
         
-        double experienceFactor = 1.0;
-        if (experienceYears != null) {
-            if (experienceYears <= 1) {
-                experienceFactor = 0.9;
-            } else if (experienceYears <= 3) {
-                experienceFactor = 0.95;
-            } else if (experienceYears <= 5) {
-                experienceFactor = 1.0;
-            } else if (experienceYears <= 10) {
-                experienceFactor = 1.1;
-            } else {
-                experienceFactor = 1.15;
-            }
-        }
-        
         BigDecimal lowerBound = stats.lowerQuartile;
         BigDecimal upperBound = stats.upperQuartile;
         
-        BigDecimal recommendedMin = lowerBound.multiply(BigDecimal.valueOf(experienceFactor))
-            .setScale(2, RoundingMode.HALF_UP);
-        BigDecimal recommendedMax = upperBound.multiply(BigDecimal.valueOf(experienceFactor * 1.05))
-            .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal recommendedMin = lowerBound.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal recommendedMax = upperBound.setScale(2, RoundingMode.HALF_UP);
         
         if (recommendedMin.compareTo(recommendedMax) > 0) {
             BigDecimal temp = recommendedMin;
@@ -282,13 +241,9 @@ public class SalaryRecommendationService {
         range.min = recommendedMin;
         range.max = recommendedMax;
         range.reason = String.format(
-            "基于四分位距分析（数据量%d），建议区间为第25百分位至第75百分位", 
+            "基于严格匹配条件的%d个样本，使用四分位距分析（第25百分位至第75百分位）", 
             n
         );
-        
-        if (experienceYears != null) {
-            range.reason += String.format("（已考虑%d年工作经验因素）", experienceYears);
-        }
         
         return range;
     }
@@ -297,12 +252,14 @@ public class SalaryRecommendationService {
                                         Integer experienceYears) {
         StringBuilder suggestion = new StringBuilder();
         
-        suggestion.append("根据当前市场数据分析，");
+        suggestion.append("【严格匹配模式】基于完全符合您输入条件的岗位数据分析，");
         
         if (experienceYears != null && experienceYears <= 1) {
-            suggestion.append("作为职场新人，");
+            suggestion.append("作为职场新人（" + experienceYears + "年经验），");
         } else if (experienceYears != null && experienceYears >= 5) {
-            suggestion.append("作为资深从业者，");
+            suggestion.append("作为资深从业者（" + experienceYears + "年经验），");
+        } else if (experienceYears != null) {
+            suggestion.append("作为有" + experienceYears + "年工作经验的从业者，");
         }
         
         suggestion.append(String.format("建议薪资期望在 %sK - %sK 之间较为合理。", 
@@ -315,7 +272,7 @@ public class SalaryRecommendationService {
             suggestion.append(" 市场平均薪资低于建议下限，建议保持理性预期。");
         }
         
-        suggestion.append(" 面试时可根据公司规模、行业前景等因素灵活调整。");
+        suggestion.append(" 注：本建议仅基于与您输入条件完全匹配的岗位，避免混入不同资历层级数据。");
         
         return suggestion.toString();
     }

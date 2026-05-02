@@ -257,48 +257,94 @@ public class SkillDecayService {
     private List<Map<String, Object>> findRecommendedSkills(String targetSkillName) {
         List<Map<String, Object>> recommendations = new ArrayList<>();
         
-        List<Object[]> allSkills = jobRepository.countAllSkillsWithCategory();
+        List<Object[]> coOccurringSkills = jobRepository.findSkillsInSameJobs(targetSkillName);
         
-        String targetCategory = null;
-        for (Object[] skill : allSkills) {
-            String name = (String) skill[1];
-            if (name != null && name.equalsIgnoreCase(targetSkillName)) {
-                targetCategory = (String) skill[2];
-                break;
+        if (coOccurringSkills != null && !coOccurringSkills.isEmpty()) {
+            int count = 0;
+            for (Object[] skill : coOccurringSkills) {
+                String name = (String) skill[1];
+                String category = (String) skill[2];
+                Long coCount = (Long) skill[3];
+                
+                if (name == null || name.equalsIgnoreCase(targetSkillName)) {
+                    continue;
+                }
+                
+                if (coCount != null && coCount > 0) {
+                    Map<String, Object> rec = new HashMap<>();
+                    rec.put("name", name);
+                    rec.put("category", category);
+                    rec.put("jobCount", coCount);
+                    rec.put("reason", "技能共生推荐（与" + targetSkillName + "共现" + coCount + "次）");
+                    rec.put("coOccurrenceCount", coCount);
+                    rec.put("recommendationType", "共生网络");
+                    recommendations.add(rec);
+                    count++;
+                }
+                
+                if (count >= 6) {
+                    break;
+                }
             }
         }
         
-        int count = 0;
-        for (Object[] skill : allSkills) {
-            String name = (String) skill[1];
-            String category = (String) skill[2];
-            Long skillCount = (Long) skill[3];
+        if (recommendations.size() < 8) {
+            List<Object[]> allSkills = jobRepository.countAllSkillsWithCategory();
             
-            if (name == null || name.equalsIgnoreCase(targetSkillName)) {
-                continue;
+            String targetCategory = null;
+            for (Object[] skill : allSkills) {
+                String name = (String) skill[1];
+                if (name != null && name.equalsIgnoreCase(targetSkillName)) {
+                    targetCategory = (String) skill[2];
+                    break;
+                }
             }
             
-            boolean isRelated = false;
-            if (targetCategory != null && category != null && category.equals(targetCategory)) {
-                isRelated = true;
-            } else {
-                isRelated = count < 5;
-            }
-            
-            if (isRelated && skillCount != null && skillCount > 0) {
-                Map<String, Object> rec = new HashMap<>();
-                rec.put("name", name);
-                rec.put("category", category);
-                rec.put("jobCount", skillCount);
-                rec.put("reason", targetCategory != null && category != null && category.equals(targetCategory) 
-                    ? "同类别热门技能" 
-                    : "市场热门技能");
-                recommendations.add(rec);
-                count++;
-            }
-            
-            if (count >= 8) {
-                break;
+            int remaining = 8 - recommendations.size();
+            int count = 0;
+            for (Object[] skill : allSkills) {
+                String name = (String) skill[1];
+                String category = (String) skill[2];
+                Long skillCount = (Long) skill[3];
+                
+                if (name == null || name.equalsIgnoreCase(targetSkillName)) {
+                    continue;
+                }
+                
+                boolean alreadyAdded = false;
+                for (Map<String, Object> rec : recommendations) {
+                    if (name.equalsIgnoreCase((String) rec.get("name"))) {
+                        alreadyAdded = true;
+                        break;
+                    }
+                }
+                if (alreadyAdded) {
+                    continue;
+                }
+                
+                boolean isRelated = false;
+                String reason = "市场热门技能";
+                if (targetCategory != null && category != null && category.equals(targetCategory)) {
+                    isRelated = true;
+                    reason = "同类别热门技能";
+                } else {
+                    isRelated = count < 4;
+                }
+                
+                if (isRelated && skillCount != null && skillCount > 0) {
+                    Map<String, Object> rec = new HashMap<>();
+                    rec.put("name", name);
+                    rec.put("category", category);
+                    rec.put("jobCount", skillCount);
+                    rec.put("reason", reason);
+                    rec.put("recommendationType", "类别/热门");
+                    recommendations.add(rec);
+                    count++;
+                }
+                
+                if (count >= remaining) {
+                    break;
+                }
             }
         }
         
